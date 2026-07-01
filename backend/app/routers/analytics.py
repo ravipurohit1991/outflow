@@ -1,0 +1,181 @@
+from collections import defaultdict
+from datetime import date, timedelta
+
+from dateutil.relativedelta import relativedelta
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..models import Subscription, SubscriptionStatus
+from ..schemas import (
+    CalendarDay,
+    CalendarOut,
+    CategorySpend,
+    SummaryOut,
+    TimelinePoint,
+    UpcomingItem,
+)
+from ..seed import get_settings_row
+from ..services import billing
+from ..services.currency import convert
+
+router = APIRouter(prefix="/api/analytics", tags=["analytics"])
+
+UNCATEGORIZED_COLOR = "#8A8F98"
+
+
+def _active_subs(db: Session) -> list[Subscription]:
+    return list(
+        db.scalars(
+            select(Subscription).where(Subscription.status == SubscriptionStatus.active)
+        ).unique().all()
+    )
+
+
+def _upcoming_items(
+    subs: list[Subscription],
+    lo: date,
+    hi: date,
+    base_currency: str,
+    rates: dict[str, float],
+) -> list[UpcomingItem]:
+    items: list[UpcomingItem] = []
+    for sub in subs:
+        price = float(sub.price)
+        for occurrence in billing.occurrences_between(
+            sub.start_date, sub.billing_interval, sub.billing_every, lo, hi
+        ):
+            items.append(UpcomingItem(
+                subscription_id=sub.id,
+                name=sub.name,
+                category=sub.category,
+                date=occurrence,
+                amount=round(price, 2),
+                currency=sub.currency,
+                amount_base=round(convert(price, sub.currency, base_currency, rates), 2),
+            ))
+    items.sort(key=lambda i: (i.date, -i.amount_base, i.name.lower()))
+    return items
+
+
+@router.get("/summary", response_model=SummaryOut)
+def summary(db: Session = Depends(get_db)) -> SummaryOut:
+    settings = get_settings_row(db)
+    base, rates = settings.base_currency, settings.exchange_rates
+
+    all_subs = list(db.scalars(select(Subscription)).unique().all())
+    active = [s for s in all_subs if s.status == SubscriptionStatus.active]
+
+    monthly_total = sum(
+        convert(
+            billing.monthly_cost(float(s.price), s.billing_interval, s.billing_every),
+            s.currency, base, rates,
+        )
+        for s in active
+    )
+
+    today = date.today()
+    upcoming = _upcoming_items(active, today, today + timedelta(days=30), base, rates)
+
+    return SummaryOut(
+        base_currency=base,
+        monthly_total=round(monthly_total, 2),
+        yearly_total=round(monthly_total * 12, 2),
+        active_count=len(active),
+        paused_count=sum(1 for s in all_subs if s.status == SubscriptionStatus.paused),
+        canceled_count=sum(1 for s in all_subs if s.status == SubscriptionStatus.canceled),
+        upcoming_30d_count=len(upcoming),
+        upcoming_30d_total=round(sum(i.amount_base for i in upcoming), 2),
+        next_renewal=upcoming[0] if upcoming else None,
+    )
+
+
+@router.get("/by-category", response_model=list[CategorySpend])
+def spend_by_category(db: Session = Depends(get_db)) -> list[CategorySpend]:
+    settings = get_settings_row(db)
+    base, rates = settings.base_currency, settings.exchange_rates
+
+    buckets: dict[int | None, CategorySpend] = {}
+    for sub in _active_subs(db):
+        monthly = convert(
+            billing.monthly_cost(float(sub.price), sub.billing_interval, sub.billing_every),
+            sub.currency, base, rates,
+        )
+        key = sub.category_id
+        if key not in buckets:
+            buckets[key] = CategorySpend(
+                category_id=key,
+                name=sub.category.name if sub.category else "Uncategorized",
+                color=sub.category.color if sub.category else UNCATEGORIZED_COLOR,
+                monthly_total=0,
+                count=0,
+            )
+        buckets[key].monthly_total = round(buckets[key].monthly_total + monthly, 2)
+        buckets[key].count += 1
+
+    return sorted(buckets.values(), key=lambda b: b.monthly_total, reverse=True)
+
+
+@router.get("/upcoming", response_model=list[UpcomingItem])
+def upcoming(
+    days: int = Query(default=30, ge=1, le=365),
+    db: Session = Depends(get_db),
+) -> list[UpcomingItem]:
+    settings = get_settings_row(db)
+    today = date.today()
+    return _upcoming_items(
+        _active_subs(db), today, today + timedelta(days=days),
+        settings.base_currency, settings.exchange_rates,
+    )
+
+
+@router.get("/timeline", response_model=list[TimelinePoint])
+def timeline(
+    months: int = Query(default=12, ge=1, le=36),
+    db: Session = Depends(get_db),
+) -> list[TimelinePoint]:
+    """Projected cash out per calendar month, starting with the current month."""
+    settings = get_settings_row(db)
+    base, rates = settings.base_currency, settings.exchange_rates
+
+    month_start = date.today().replace(day=1)
+    window_end = month_start + relativedelta(months=months) - timedelta(days=1)
+
+    totals: dict[str, float] = defaultdict(float)
+    for sub in _active_subs(db):
+        amount = convert(float(sub.price), sub.currency, base, rates)
+        for occurrence in billing.occurrences_between(
+            sub.start_date, sub.billing_interval, sub.billing_every, month_start, window_end,
+            limit=1200,
+        ):
+            totals[occurrence.strftime("%Y-%m")] += amount
+
+    points = []
+    cursor = month_start
+    for _ in range(months):
+        key = cursor.strftime("%Y-%m")
+        points.append(TimelinePoint(month=key, total=round(totals.get(key, 0.0), 2)))
+        cursor += relativedelta(months=1)
+    return points
+
+
+@router.get("/calendar", response_model=CalendarOut)
+def calendar(
+    year: int = Query(ge=1970, le=2100),
+    month: int = Query(ge=1, le=12),
+    db: Session = Depends(get_db),
+) -> CalendarOut:
+    settings = get_settings_row(db)
+    first = date(year, month, 1)
+    last = first + relativedelta(months=1) - timedelta(days=1)
+
+    items = _upcoming_items(
+        _active_subs(db), first, last, settings.base_currency, settings.exchange_rates
+    )
+    by_day: dict[date, list[UpcomingItem]] = defaultdict(list)
+    for item in items:
+        by_day[item.date].append(item)
+
+    days = [CalendarDay(date=d, items=day_items) for d, day_items in sorted(by_day.items())]
+    return CalendarOut(year=year, month=month, days=days)

@@ -1,0 +1,15 @@
+services:
+  outflow:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      OUTFLOW_DATA_DIR: /data
+      # Uncomment to enable single-password auth.
+      # OUTFLOW_PASSWORD: change-me
+    volumes:
+      - outflow-data:/data
+    restart: unless-stopped
+
+volumes:
+  outflow-data:

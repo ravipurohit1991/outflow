@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+/*
+ * Outflow design tokens — "the banker's ledger".
+ * Dark viridian-ink surfaces, ledger-paper cream text, aged-brass accent,
+ * red ink strictly reserved for money leaving and prices rising.
+ */
+@theme {
+  --color-ledger: #0c1310;
+  --color-panel: #121b17;
+  --color-panel2: #18231e;
+  --color-line: #243129;
+  --color-ink: #ede6d6;
+  --color-mute: #92a198;
+  --color-faint: #5f6e65;
+  --color-brass: #c9a24b;
+  --color-brasshi: #dcb65f;
+  --color-onbrass: #191405;
+  --color-debit: #d96c57;
+  --color-mint: #58a87c;
+
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+/* Statement-paper light theme */
+html.light {
+  color-scheme: light;
+  --color-ledger: #f5f1e6;
+  --color-panel: #fbf8f0;
+  --color-panel2: #eee9d8;
+  --color-line: #dcd4be;
+  --color-ink: #1e2620;
+  --color-mute: #64726a;
+  --color-faint: #9aa79d;
+  --color-brass: #8a6d20;
+  --color-brasshi: #6f5717;
+  --color-onbrass: #fff9e8;
+  --color-debit: #b44a36;
+  --color-mint: #2f7d55;
+}
+
+body {
+  background-color: var(--color-ledger);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--color-brass) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brass);
+  outline-offset: 2px;
+}
+
+/* Quiet scrollbars that match the ledger */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+/* Entry animation used across pages */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise {
+  animation: rise 0.35s ease-out both;
+}
+
+@keyframes tickIn {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.tick-in {
+  animation: tickIn 0.3s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
