@@ -49,7 +49,9 @@ def first_index_on_or_after(
     return k
 
 
-def next_renewal(start: date, interval: BillingInterval, every: int, today: date) -> date:
+def next_renewal(
+    start: date, interval: BillingInterval, every: int, today: date
+) -> date:
     """Next billing date on or after `today`."""
     k = first_index_on_or_after(start, interval, every, today)
     return occurrence_at(start, interval, every, k)

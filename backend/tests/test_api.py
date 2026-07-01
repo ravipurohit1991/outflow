@@ -48,17 +48,31 @@ def test_validation_rejects_bad_payloads(client):
     bad_currency = dict(name="X", price=5, currency="12$", start_date="2026-01-01")
     assert client.post("/api/subscriptions", json=bad_currency).status_code == 422
 
-    missing_category = dict(name="X", price=5, start_date="2026-01-01", category_id=999999)
+    missing_category = dict(
+        name="X", price=5, start_date="2026-01-01", category_id=999999
+    )
     assert client.post("/api/subscriptions", json=missing_category).status_code == 422
 
 
 def test_price_update_records_history(client):
     sub = make_sub(client, name="Hikey", price=9.99)
     update = {**sub, "price": 12.99}
-    update = {k: update[k] for k in (
-        "name", "url", "price", "currency", "billing_every", "billing_interval",
-        "start_date", "status", "payment_method", "notes", "category_id",
-    )}
+    update = {
+        k: update[k]
+        for k in (
+            "name",
+            "url",
+            "price",
+            "currency",
+            "billing_every",
+            "billing_interval",
+            "start_date",
+            "status",
+            "payment_method",
+            "notes",
+            "category_id",
+        )
+    }
     response = client.put(f"/api/subscriptions/{sub['id']}", json=update)
     assert response.status_code == 200
     history = response.json()["price_history"]
@@ -118,7 +132,9 @@ def test_timeline_shape(client):
 
 
 def test_categories_crud_and_detach(client):
-    created = client.post("/api/categories", json={"name": "Temp Cat", "color": "#AABBCC"})
+    created = client.post(
+        "/api/categories", json={"name": "Temp Cat", "color": "#AABBCC"}
+    )
     assert created.status_code == 201
     category = created.json()
 
@@ -175,24 +191,33 @@ def test_settings_roundtrip(client):
     assert settings["base_currency"] == "USD"
     assert settings["auth_enabled"] is False
 
-    updated = client.put("/api/settings", json={
-        "base_currency": "EUR",
-        "exchange_rates": {"USD": 1.0, "EUR": 0.9},
-    })
+    updated = client.put(
+        "/api/settings",
+        json={
+            "base_currency": "EUR",
+            "exchange_rates": {"USD": 1.0, "EUR": 0.9},
+        },
+    )
     assert updated.status_code == 200
     assert updated.json()["base_currency"] == "EUR"
 
-    missing_rate = client.put("/api/settings", json={
-        "base_currency": "GBP",
-        "exchange_rates": {"USD": 1.0},
-    })
+    missing_rate = client.put(
+        "/api/settings",
+        json={
+            "base_currency": "GBP",
+            "exchange_rates": {"USD": 1.0},
+        },
+    )
     assert missing_rate.status_code == 422
 
     # restore
-    client.put("/api/settings", json={
-        "base_currency": "USD",
-        "exchange_rates": {"USD": 1.0, "EUR": 0.92},
-    })
+    client.put(
+        "/api/settings",
+        json={
+            "base_currency": "USD",
+            "exchange_rates": {"USD": 1.0, "EUR": 0.92},
+        },
+    )
 
 
 def test_auth_flow(client, monkeypatch):
@@ -208,5 +233,7 @@ def test_auth_flow(client, monkeypatch):
     assert login.status_code == 200
     token = login.json()["token"]
 
-    authed = client.get("/api/subscriptions", headers={"Authorization": f"Bearer {token}"})
+    authed = client.get(
+        "/api/subscriptions", headers={"Authorization": f"Bearer {token}"}
+    )
     assert authed.status_code == 200

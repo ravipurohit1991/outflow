@@ -53,7 +53,9 @@ def auth_status() -> AuthStatusOut:
 def login(body: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
     password = configured_password()
     if password is None:
-        raise HTTPException(status_code=400, detail="Authentication is not enabled on this server")
+        raise HTTPException(
+            status_code=400, detail="Authentication is not enabled on this server"
+        )
     if not hmac.compare_digest(body.password.encode(), password.encode()):
         raise HTTPException(status_code=401, detail="Incorrect password")
     return TokenOut(token=session_token(db))

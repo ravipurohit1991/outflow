@@ -2,7 +2,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from dateutil.relativedelta import relativedelta
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -29,7 +29,9 @@ def _active_subs(db: Session) -> list[Subscription]:
     return list(
         db.scalars(
             select(Subscription).where(Subscription.status == SubscriptionStatus.active)
-        ).unique().all()
+        )
+        .unique()
+        .all()
     )
 
 
@@ -46,15 +48,19 @@ def _upcoming_items(
         for occurrence in billing.occurrences_between(
             sub.start_date, sub.billing_interval, sub.billing_every, lo, hi
         ):
-            items.append(UpcomingItem(
-                subscription_id=sub.id,
-                name=sub.name,
-                category=sub.category,
-                date=occurrence,
-                amount=round(price, 2),
-                currency=sub.currency,
-                amount_base=round(convert(price, sub.currency, base_currency, rates), 2),
-            ))
+            items.append(
+                UpcomingItem(
+                    subscription_id=sub.id,
+                    name=sub.name,
+                    category=sub.category,
+                    date=occurrence,
+                    amount=round(price, 2),
+                    currency=sub.currency,
+                    amount_base=round(
+                        convert(price, sub.currency, base_currency, rates), 2
+                    ),
+                )
+            )
     items.sort(key=lambda i: (i.date, -i.amount_base, i.name.lower()))
     return items
 
@@ -70,7 +76,9 @@ def summary(db: Session = Depends(get_db)) -> SummaryOut:
     monthly_total = sum(
         convert(
             billing.monthly_cost(float(s.price), s.billing_interval, s.billing_every),
-            s.currency, base, rates,
+            s.currency,
+            base,
+            rates,
         )
         for s in active
     )
@@ -84,7 +92,9 @@ def summary(db: Session = Depends(get_db)) -> SummaryOut:
         yearly_total=round(monthly_total * 12, 2),
         active_count=len(active),
         paused_count=sum(1 for s in all_subs if s.status == SubscriptionStatus.paused),
-        canceled_count=sum(1 for s in all_subs if s.status == SubscriptionStatus.canceled),
+        canceled_count=sum(
+            1 for s in all_subs if s.status == SubscriptionStatus.canceled
+        ),
         upcoming_30d_count=len(upcoming),
         upcoming_30d_total=round(sum(i.amount_base for i in upcoming), 2),
         next_renewal=upcoming[0] if upcoming else None,
@@ -99,8 +109,12 @@ def spend_by_category(db: Session = Depends(get_db)) -> list[CategorySpend]:
     buckets: dict[int | None, CategorySpend] = {}
     for sub in _active_subs(db):
         monthly = convert(
-            billing.monthly_cost(float(sub.price), sub.billing_interval, sub.billing_every),
-            sub.currency, base, rates,
+            billing.monthly_cost(
+                float(sub.price), sub.billing_interval, sub.billing_every
+            ),
+            sub.currency,
+            base,
+            rates,
         )
         key = sub.category_id
         if key not in buckets:
@@ -125,8 +139,11 @@ def upcoming(
     settings = get_settings_row(db)
     today = date.today()
     return _upcoming_items(
-        _active_subs(db), today, today + timedelta(days=days),
-        settings.base_currency, settings.exchange_rates,
+        _active_subs(db),
+        today,
+        today + timedelta(days=days),
+        settings.base_currency,
+        settings.exchange_rates,
     )
 
 
@@ -146,7 +163,11 @@ def timeline(
     for sub in _active_subs(db):
         amount = convert(float(sub.price), sub.currency, base, rates)
         for occurrence in billing.occurrences_between(
-            sub.start_date, sub.billing_interval, sub.billing_every, month_start, window_end,
+            sub.start_date,
+            sub.billing_interval,
+            sub.billing_every,
+            month_start,
+            window_end,
             limit=1200,
         ):
             totals[occurrence.strftime("%Y-%m")] += amount
@@ -177,5 +198,7 @@ def calendar(
     for item in items:
         by_day[item.date].append(item)
 
-    days = [CalendarDay(date=d, items=day_items) for d, day_items in sorted(by_day.items())]
+    days = [
+        CalendarDay(date=d, items=day_items) for d, day_items in sorted(by_day.items())
+    ]
     return CalendarOut(year=year, month=month, days=days)

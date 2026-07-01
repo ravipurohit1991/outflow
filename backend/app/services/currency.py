@@ -30,7 +30,9 @@ DEFAULT_RATES: dict[str, float] = {
 }
 
 
-def convert(amount: float, from_currency: str, to_currency: str, rates: dict[str, float]) -> float:
+def convert(
+    amount: float, from_currency: str, to_currency: str, rates: dict[str, float]
+) -> float:
     """Convert via USD. Unknown currencies pass through unchanged (1:1)."""
     if from_currency == to_currency:
         return amount

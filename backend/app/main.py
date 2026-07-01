@@ -56,7 +56,9 @@ def create_app() -> FastAPI:
     static_dir = _static_dir()
     index_file = static_dir / "index.html"
     if index_file.is_file():
-        app.mount("/assets", StaticFiles(directory=static_dir / "assets"), name="assets")
+        app.mount(
+            "/assets", StaticFiles(directory=static_dir / "assets"), name="assets"
+        )
 
         @app.get("/{full_path:path}", include_in_schema=False)
         def spa(full_path: str) -> FileResponse:

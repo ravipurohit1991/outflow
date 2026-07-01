@@ -12,6 +12,7 @@ HEX_COLOR = r"^#[0-9a-fA-F]{6}$"
 
 # --------------------------------------------------------------------------- categories
 
+
 class CategoryBase(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     color: str = Field(default="#8A8F98", pattern=HEX_COLOR)
@@ -41,6 +42,7 @@ class CategoryOut(CategoryBase):
 
 
 # --------------------------------------------------------------------------- subscriptions
+
 
 class PriceChangeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -122,6 +124,7 @@ class SubscriptionOut(SubscriptionBase):
 
 # --------------------------------------------------------------------------- settings
 
+
 class SettingsOut(BaseModel):
     base_currency: str
     exchange_rates: dict[str, float]
@@ -162,6 +165,7 @@ class SettingsUpdate(BaseModel):
 
 
 # --------------------------------------------------------------------------- analytics
+
 
 class UpcomingItem(BaseModel):
     subscription_id: int
@@ -210,6 +214,7 @@ class CalendarOut(BaseModel):
 
 
 # --------------------------------------------------------------------------- misc
+
 
 class ImportResult(BaseModel):
     imported: int

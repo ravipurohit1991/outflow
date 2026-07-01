@@ -31,7 +31,9 @@ def list_categories(db: Session = Depends(get_db)) -> list[Category]:
 @router.post("", response_model=CategoryOut, status_code=201)
 def create_category(body: CategoryCreate, db: Session = Depends(get_db)) -> Category:
     if _name_taken(db, body.name):
-        raise HTTPException(status_code=409, detail="A category with that name already exists")
+        raise HTTPException(
+            status_code=409, detail="A category with that name already exists"
+        )
     category = Category(name=body.name, color=body.color)
     db.add(category)
     db.commit()
@@ -40,14 +42,18 @@ def create_category(body: CategoryCreate, db: Session = Depends(get_db)) -> Cate
 
 
 @router.put("/{category_id}", response_model=CategoryOut)
-def update_category(category_id: int, body: CategoryUpdate, db: Session = Depends(get_db)) -> Category:
+def update_category(
+    category_id: int, body: CategoryUpdate, db: Session = Depends(get_db)
+) -> Category:
     category = _get_or_404(db, category_id)
     if body.name is not None:
         name = body.name.strip()
         if not name:
             raise HTTPException(status_code=422, detail="name cannot be empty")
         if _name_taken(db, name, exclude_id=category_id):
-            raise HTTPException(status_code=409, detail="A category with that name already exists")
+            raise HTTPException(
+                status_code=409, detail="A category with that name already exists"
+            )
         category.name = name
     if body.color is not None:
         category.color = body.color

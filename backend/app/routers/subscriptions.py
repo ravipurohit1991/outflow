@@ -21,7 +21,9 @@ router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 SORT_OPTIONS = {"next_renewal", "name", "price", "created"}
 
 
-def to_out(sub: Subscription, base_currency: str, rates: dict[str, float]) -> SubscriptionOut:
+def to_out(
+    sub: Subscription, base_currency: str, rates: dict[str, float]
+) -> SubscriptionOut:
     price = float(sub.price)
     monthly = billing.monthly_cost(price, sub.billing_interval, sub.billing_every)
     next_date = None
@@ -47,7 +49,9 @@ def to_out(sub: Subscription, base_currency: str, rates: dict[str, float]) -> Su
         next_renewal=next_date,
         monthly_cost=round(monthly, 2),
         yearly_cost=round(monthly * 12, 2),
-        monthly_cost_base=round(convert(monthly, sub.currency, base_currency, rates), 2),
+        monthly_cost_base=round(
+            convert(monthly, sub.currency, base_currency, rates), 2
+        ),
         base_currency=base_currency,
         price_history=sub.price_changes,
     )
@@ -74,7 +78,9 @@ def list_subscriptions(
     db: Session = Depends(get_db),
 ) -> list[SubscriptionOut]:
     if sort not in SORT_OPTIONS:
-        raise HTTPException(status_code=422, detail=f"sort must be one of {sorted(SORT_OPTIONS)}")
+        raise HTTPException(
+            status_code=422, detail=f"sort must be one of {sorted(SORT_OPTIONS)}"
+        )
 
     query = select(Subscription)
     if status is not None:
@@ -86,8 +92,10 @@ def list_subscriptions(
         query = query.where(Subscription.name.ilike(f"%{escaped}%", escape="\\"))
 
     settings = get_settings_row(db)
-    items = [to_out(s, settings.base_currency, settings.exchange_rates)
-             for s in db.scalars(query).unique().all()]
+    items = [
+        to_out(s, settings.base_currency, settings.exchange_rates)
+        for s in db.scalars(query).unique().all()
+    ]
 
     if sort == "name":
         items.sort(key=lambda s: s.name.lower())
@@ -96,12 +104,20 @@ def list_subscriptions(
     elif sort == "created":
         items.sort(key=lambda s: s.created_at, reverse=True)
     else:  # next_renewal: active subs first, soonest renewal first
-        items.sort(key=lambda s: (s.next_renewal is None, s.next_renewal or date.max, s.name.lower()))
+        items.sort(
+            key=lambda s: (
+                s.next_renewal is None,
+                s.next_renewal or date.max,
+                s.name.lower(),
+            )
+        )
     return items
 
 
 @router.post("", response_model=SubscriptionOut, status_code=201)
-def create_subscription(body: SubscriptionCreate, db: Session = Depends(get_db)) -> SubscriptionOut:
+def create_subscription(
+    body: SubscriptionCreate, db: Session = Depends(get_db)
+) -> SubscriptionOut:
     _check_category(db, body.category_id)
     sub = Subscription(**body.model_dump())
     db.add(sub)
@@ -112,7 +128,9 @@ def create_subscription(body: SubscriptionCreate, db: Session = Depends(get_db))
 
 
 @router.get("/{subscription_id}", response_model=SubscriptionOut)
-def get_subscription(subscription_id: int, db: Session = Depends(get_db)) -> SubscriptionOut:
+def get_subscription(
+    subscription_id: int, db: Session = Depends(get_db)
+) -> SubscriptionOut:
     sub = _get_or_404(db, subscription_id)
     settings = get_settings_row(db)
     return to_out(sub, settings.base_currency, settings.exchange_rates)
@@ -127,12 +145,14 @@ def update_subscription(
 
     old_price = float(sub.price)
     if abs(old_price - body.price) >= 0.005 and sub.currency == body.currency.upper():
-        db.add(PriceChange(
-            subscription_id=sub.id,
-            old_price=old_price,
-            new_price=body.price,
-            changed_at=date.today(),
-        ))
+        db.add(
+            PriceChange(
+                subscription_id=sub.id,
+                old_price=old_price,
+                new_price=body.price,
+                changed_at=date.today(),
+            )
+        )
 
     for field, value in body.model_dump().items():
         setattr(sub, field, value)
@@ -143,7 +163,9 @@ def update_subscription(
 
 
 @router.delete("/{subscription_id}", status_code=204)
-def delete_subscription(subscription_id: int, db: Session = Depends(get_db)) -> Response:
+def delete_subscription(
+    subscription_id: int, db: Session = Depends(get_db)
+) -> Response:
     sub = _get_or_404(db, subscription_id)
     db.delete(sub)
     db.commit()

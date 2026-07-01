@@ -17,15 +17,30 @@ from ..seed import IMPORT_PALETTE, get_settings_row
 router = APIRouter(prefix="/api", tags=["import-export"])
 
 COLUMNS = [
-    "name", "price", "currency", "billing_every", "billing_interval",
-    "start_date", "category", "status", "url", "payment_method", "notes",
+    "name",
+    "price",
+    "currency",
+    "billing_every",
+    "billing_interval",
+    "start_date",
+    "category",
+    "status",
+    "url",
+    "payment_method",
+    "notes",
 ]
 
 INTERVAL_ALIASES = {
-    "day": "day", "daily": "day",
-    "week": "week", "weekly": "week",
-    "month": "month", "monthly": "month",
-    "year": "year", "yearly": "year", "annual": "year", "annually": "year",
+    "day": "day",
+    "daily": "day",
+    "week": "week",
+    "weekly": "week",
+    "month": "month",
+    "monthly": "month",
+    "year": "year",
+    "yearly": "year",
+    "annual": "year",
+    "annually": "year",
 }
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -49,20 +64,24 @@ def export_csv(db: Session = Depends(get_db)) -> StreamingResponse:
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(COLUMNS)
-    for sub in db.scalars(select(Subscription).order_by(Subscription.name)).unique().all():
-        writer.writerow([
-            _guard_formula(sub.name),
-            f"{float(sub.price):.2f}",
-            sub.currency,
-            sub.billing_every,
-            sub.billing_interval.value,
-            sub.start_date.isoformat(),
-            _guard_formula(sub.category.name) if sub.category else "",
-            sub.status.value,
-            sub.url or "",
-            _guard_formula(sub.payment_method or ""),
-            _guard_formula(sub.notes or ""),
-        ])
+    for sub in (
+        db.scalars(select(Subscription).order_by(Subscription.name)).unique().all()
+    ):
+        writer.writerow(
+            [
+                _guard_formula(sub.name),
+                f"{float(sub.price):.2f}",
+                sub.currency,
+                sub.billing_every,
+                sub.billing_interval.value,
+                sub.start_date.isoformat(),
+                _guard_formula(sub.category.name) if sub.category else "",
+                sub.status.value,
+                sub.url or "",
+                _guard_formula(sub.payment_method or ""),
+                _guard_formula(sub.notes or ""),
+            ]
+        )
     buffer.seek(0)
     filename = f"outflow-export-{date.today().isoformat()}.csv"
     return StreamingResponse(
@@ -76,7 +95,9 @@ def _get_or_create_category(db: Session, name: str, cache: dict[str, int]) -> in
     key = name.lower()
     if key in cache:
         return cache[key]
-    existing = db.scalars(select(Category).where(func.lower(Category.name) == key)).first()
+    existing = db.scalars(
+        select(Category).where(func.lower(Category.name) == key)
+    ).first()
     if existing is None:
         color = IMPORT_PALETTE[len(cache) % len(IMPORT_PALETTE)]
         existing = Category(name=name[:60], color=color)
@@ -97,8 +118,13 @@ async def import_csv(file: UploadFile, db: Session = Depends(get_db)) -> ImportR
         raise HTTPException(status_code=400, detail="File must be UTF-8 encoded CSV")
 
     reader = csv.DictReader(io.StringIO(text))
-    if not reader.fieldnames or "name" not in [f.strip().lower() for f in reader.fieldnames]:
-        raise HTTPException(status_code=400, detail='CSV needs a header row with at least "name" and "price" columns')
+    if not reader.fieldnames or "name" not in [
+        f.strip().lower() for f in reader.fieldnames
+    ]:
+        raise HTTPException(
+            status_code=400,
+            detail='CSV needs a header row with at least "name" and "price" columns',
+        )
 
     settings = get_settings_row(db)
     category_cache: dict[str, int] = {}
@@ -106,7 +132,7 @@ async def import_csv(file: UploadFile, db: Session = Depends(get_db)) -> ImportR
     skipped: list[str] = []
 
     for line_number, row in enumerate(reader, start=2):
-        cells = { (k or "").strip().lower(): (v or "").strip() for k, v in row.items() }
+        cells = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
         name = _unguard_formula(cells.get("name", ""))
         if not name:
             skipped.append(f"row {line_number}: missing name")
@@ -122,7 +148,9 @@ async def import_csv(file: UploadFile, db: Session = Depends(get_db)) -> ImportR
         interval_raw = (cells.get("billing_interval") or "month").lower()
         interval = INTERVAL_ALIASES.get(interval_raw)
         if interval is None:
-            skipped.append(f"row {line_number}: unknown billing interval '{interval_raw}'")
+            skipped.append(
+                f"row {line_number}: unknown billing interval '{interval_raw}'"
+            )
             continue
 
         try:
@@ -130,7 +158,9 @@ async def import_csv(file: UploadFile, db: Session = Depends(get_db)) -> ImportR
             if not (1 <= every <= 120):
                 raise ValueError
         except ValueError:
-            skipped.append(f"row {line_number}: billing_every must be a whole number from 1 to 120")
+            skipped.append(
+                f"row {line_number}: billing_every must be a whole number from 1 to 120"
+            )
             continue
 
         start_raw = cells.get("start_date") or date.today().isoformat()
@@ -142,26 +172,35 @@ async def import_csv(file: UploadFile, db: Session = Depends(get_db)) -> ImportR
 
         status_raw = (cells.get("status") or "active").lower()
         if status_raw not in SubscriptionStatus.__members__:
-            skipped.append(f"row {line_number}: status must be active, paused or canceled")
+            skipped.append(
+                f"row {line_number}: status must be active, paused or canceled"
+            )
             continue
 
         currency = (cells.get("currency") or settings.base_currency).upper()[:3]
         category_name = _unguard_formula(cells.get("category", ""))
-        category_id = _get_or_create_category(db, category_name, category_cache) if category_name else None
+        category_id = (
+            _get_or_create_category(db, category_name, category_cache)
+            if category_name
+            else None
+        )
 
-        db.add(Subscription(
-            name=name[:120],
-            price=round(price, 2),
-            currency=currency,
-            billing_every=every,
-            billing_interval=BillingInterval(interval),
-            start_date=start,
-            status=SubscriptionStatus(status_raw),
-            url=(cells.get("url") or None),
-            payment_method=_unguard_formula(cells.get("payment_method", ""))[:80] or None,
-            notes=_unguard_formula(cells.get("notes", ""))[:2000] or None,
-            category_id=category_id,
-        ))
+        db.add(
+            Subscription(
+                name=name[:120],
+                price=round(price, 2),
+                currency=currency,
+                billing_every=every,
+                billing_interval=BillingInterval(interval),
+                start_date=start,
+                status=SubscriptionStatus(status_raw),
+                url=(cells.get("url") or None),
+                payment_method=_unguard_formula(cells.get("payment_method", ""))[:80]
+                or None,
+                notes=_unguard_formula(cells.get("notes", ""))[:2000] or None,
+                category_id=category_id,
+            )
+        )
         imported += 1
 
     db.commit()

@@ -5,8 +5,9 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import JSON, Date, DateTime
 from sqlalchemy import Enum as SAEnum
+from sqlalchemy import ForeignKey, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -59,9 +60,13 @@ class Subscription(Base):
     notes: Mapped[Optional[str]] = mapped_column(Text)
     category_id: Mapped[Optional[int]] = mapped_column(ForeignKey("categories.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow
+    )
 
-    category: Mapped[Optional[Category]] = relationship(back_populates="subscriptions", lazy="joined")
+    category: Mapped[Optional[Category]] = relationship(
+        back_populates="subscriptions", lazy="joined"
+    )
     price_changes: Mapped[list[PriceChange]] = relationship(
         back_populates="subscription",
         cascade="all, delete-orphan",
@@ -74,7 +79,9 @@ class PriceChange(Base):
     __tablename__ = "price_changes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    subscription_id: Mapped[int] = mapped_column(ForeignKey("subscriptions.id"), index=True)
+    subscription_id: Mapped[int] = mapped_column(
+        ForeignKey("subscriptions.id"), index=True
+    )
     old_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     new_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     changed_at: Mapped[date] = mapped_column(Date, default=date.today)
