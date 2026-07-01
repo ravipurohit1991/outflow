@@ -2,7 +2,18 @@
   "name": "outflow-frontend",
   "private": true,
   "version": "0.1.0",
+  "description": "Self-hosted subscription tracker for recurring charges, renewals, price hikes, and true monthly spend.",
+  "author": "Ravi Purohit <ravi.purushottamrajpurohit@gmail.com>",
+  "license": "MIT",
   "type": "module",
+  "homepage": "https://github.com/ravipurohit1991/outflow#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ravipurohit1991/outflow.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ravipurohit1991/outflow/issues"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
