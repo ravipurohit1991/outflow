@@ -13,8 +13,7 @@ import {
 import { useTheme } from "../lib/theme";
 import { useSummary } from "../lib/queries";
 import { money } from "../lib/format";
-
-export const GITHUB_URL = "https://github.com";
+import { GITHUB_URL } from "../lib/constants";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
