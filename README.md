@@ -1,19 +1,76 @@
 # Outflow
 
-Outflow is a self-hosted subscription tracker for recurring charges. It gives you a private dashboard for monthly spend, upcoming renewals, price history, category analytics, multi-currency normalization, CSV import/export, and optional single-password auth.
+<p align="center">
+  <strong>A self-hosted subscription tracker for seeing every recurring charge, catching price hikes, and knowing your true monthly spend.</strong>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-8a6d20"></a>
+  <img alt="Backend: FastAPI" src="https://img.shields.io/badge/backend-FastAPI-2f7d55">
+  <img alt="Frontend: React + TypeScript" src="https://img.shields.io/badge/frontend-React%20%2B%20TypeScript-6e9bc5">
+  <img alt="Database: SQLite" src="https://img.shields.io/badge/database-SQLite-64726a">
+  <img alt="Docker ready" src="https://img.shields.io/badge/docker-ready-c9a24b">
+</p>
+
+<p align="center">
+  <img alt="Outflow dashboard showing total monthly outflow, renewal ruler, charts, and upcoming subscription charges" src="docs/images/dashboard.png">
+</p>
+
+Outflow is a privacy-first finance tool for people who want the subscription sprawl under control without handing their spending data to another hosted service. It runs as a FastAPI backend with a React/TypeScript frontend, uses SQLite by default, and ships with Docker for a small self-hosted install.
+
+## Why Outflow
+
+| See the real number | Catch creep | Plan renewals | Keep it private |
+| --- | --- | --- | --- |
+| Normalize monthly and yearly spend across billing periods and currencies. | Price history records increases so quiet hikes are visible. | Calendar and upcoming views show exactly what renews next. | Self-hosted, SQLite by default, optional single-password auth. |
+
+## Visual Tour
+
+### Subscription Ledger
+
+Filter by status, category, search text, and renewal order. Cards surface billing cycle, normalized monthly cost, renewal timing, payment method, and price-hike indicators.
+
+<p align="center">
+  <img alt="Outflow subscriptions page with recurring charges displayed as filterable cards" src="docs/images/subscriptions.png">
+</p>
+
+### Renewal Calendar
+
+Month-by-month renewal planning with daily totals, a calendar grid, and a detail rail for upcoming charges.
+
+<p align="center">
+  <img alt="Outflow renewal calendar with July renewals and detailed charge list" src="docs/images/calendar.png">
+</p>
+
+### Settings, Data, and Import
+
+Manage base currency, exchange rates, categories, demo data, CSV import/export, and local data erasure from one place.
+
+<p align="center">
+  <img alt="Outflow settings page with currency, CSV import export, demo data, and category controls" src="docs/images/settings.png">
+</p>
 
 ## Features
 
-- FastAPI backend with SQLite by default
-- React, TypeScript, Vite, and Tailwind frontend
-- Dashboard with monthly/yearly totals, renewal ruler, category chart, and projected timeline
-- Subscription CRUD with billing intervals, status, payment method, notes, and price history
-- Renewal calendar with monthly totals
-- Multi-currency settings with editable exchange rates
-- CSV import/export
-- Demo data loader and wipe-data control
-- Optional auth via `OUTFLOW_PASSWORD`
-- Docker, Docker Compose, CI, and backend tests
+- Dashboard with monthly total, yearly total, projected timeline, category breakdown, and upcoming renewals
+- Full subscription CRUD with billing interval, status, category, URL, payment method, notes, and price history
+- Renewal calendar with per-day totals and renewal detail
+- Multi-currency normalization with editable exchange rates
+- CSV import and export
+- Demo dataset for first-run exploration
+- Optional single-password auth via `OUTFLOW_PASSWORD`
+- SQLite by default, with `OUTFLOW_DATABASE_URL` for other SQLAlchemy-supported databases
+- Docker, Docker Compose, GitHub Actions CI, and backend tests
+
+## Stack
+
+| Layer | Tech |
+| --- | --- |
+| Backend | FastAPI, SQLAlchemy, Pydantic, python-dateutil |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, TanStack Query, Recharts |
+| Storage | SQLite by default |
+| Packaging | Docker, Docker Compose |
+| CI | GitHub Actions |
 
 ## Quick Start
 
@@ -23,13 +80,24 @@ Outflow is a self-hosted subscription tracker for recurring charges. It gives yo
 docker compose up --build
 ```
 
-Open `http://localhost:8000`.
+Open:
 
-To enable auth, uncomment `OUTFLOW_PASSWORD` in `docker-compose.yml` or pass it as an environment variable.
+```text
+http://localhost:8000
+```
+
+To enable auth, set `OUTFLOW_PASSWORD`:
+
+```yaml
+services:
+  outflow:
+    environment:
+      OUTFLOW_PASSWORD: change-me
+```
 
 ### Local Development
 
-Backend:
+Run the backend:
 
 ```bash
 cd backend
@@ -38,7 +106,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
-Frontend:
+Run the frontend:
 
 ```bash
 cd frontend
@@ -46,7 +114,13 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:8000`.
+Open:
+
+```text
+http://localhost:5173
+```
+
+Vite proxies `/api` to `http://localhost:8000`.
 
 ## Configuration
 
@@ -60,24 +134,50 @@ Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:8000`.
 
 ## CSV Format
 
-CSV import accepts a header row with at least `name` and `price`. Supported columns:
+CSV import accepts a header row with at least `name` and `price`.
 
 ```text
 name,price,currency,billing_every,billing_interval,start_date,category,status,url,payment_method,notes
 ```
 
-`billing_interval` can be `day`, `week`, `month`, or `year`. `status` can be `active`, `paused`, or `canceled`.
+Supported values:
+
+| Field | Values |
+| --- | --- |
+| `billing_interval` | `day`, `week`, `month`, `year` |
+| `status` | `active`, `paused`, `canceled` |
+| `currency` | Any three-letter code with an exchange rate configured |
 
 ## Tests and Build
+
+Backend:
 
 ```bash
 cd backend
 pytest
+```
 
-cd ../frontend
+Frontend:
+
+```bash
+cd frontend
 npm run build
+```
+
+## API
+
+Interactive docs are available at:
+
+```text
+http://localhost:8000/api/docs
+```
+
+Health check:
+
+```text
+GET /api/health
 ```
 
 ## License
 
-MIT
+Outflow is released under the [MIT License](LICENSE).
