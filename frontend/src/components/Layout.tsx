@@ -8,6 +8,7 @@ import {
   Moon,
   Settings2,
   Sun,
+  TrendingUp,
 } from "lucide-react";
 
 import { useTheme } from "../lib/theme";
@@ -19,6 +20,7 @@ const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/subscriptions", label: "Subscriptions", icon: CreditCard },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
+  { to: "/creep", label: "Price creep", icon: TrendingUp },
   { to: "/settings", label: "Settings", icon: Settings2 },
 ];
 
