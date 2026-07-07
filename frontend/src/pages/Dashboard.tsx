@@ -1,9 +1,10 @@
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Plus, TrendingUp } from "lucide-react";
 
 import {
   useByCategory,
   useCalendar,
+  usePriceCreep,
   useSubscriptions,
   useSummary,
   useTimeline,
@@ -36,6 +37,7 @@ export default function Dashboard() {
   const { data: timeline } = useTimeline(12);
   const { data: calendar } = useCalendar(now.getFullYear(), now.getMonth() + 1);
   const { data: subs } = useSubscriptions({});
+  const { data: creep } = usePriceCreep();
 
   if (!summary) {
     return <p className="font-mono text-sm text-faint">Opening the ledger…</p>;
@@ -102,19 +104,36 @@ export default function Dashboard() {
           value={`−${money(summary.upcoming_30d_total, base)}`}
           hint={`${summary.upcoming_30d_count} ${summary.upcoming_30d_count === 1 ? "charge" : "charges"}`}
         />
-        <StatCard
-          label="price hikes on record"
-          value={String(hikes.length)}
-          tone={hikes.length > 0 ? "debit" : "ink"}
-          hint={
-            hikes.length > 0
+        <Link
+          to="/creep"
+          className="group rounded-lg border border-line bg-panel px-4 py-3.5 transition-colors hover:border-faint"
+        >
+          <p className="font-mono text-[10px] uppercase tracking-wider text-faint">
+            price hikes on record
+          </p>
+          <p
+            className={`mt-1 font-display text-[26px] leading-tight ${
+              hikes.length > 0 ? "text-debit" : "text-ink"
+            }`}
+          >
+            {creep && creep.hiked_count > 0
+              ? `+${money(creep.total_annual_impact, base)}/yr`
+              : String(hikes.length)}
+          </p>
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-mute">
+            {creep && creep.hiked_count > 0
+              ? `${creep.hiked_count} ${creep.hiked_count === 1 ? "subscription" : "subscriptions"} — open creep report`
+              : hikes.length > 0
               ? `${hikes
                   .slice(0, 2)
                   .map((sub) => sub.name)
                   .join(", ")}${hikes.length > 2 ? "…" : ""} raised prices`
-              : "no recorded increases"
-          }
-        />
+              : "no recorded increases"}
+            {creep && creep.hiked_count > 0 && (
+              <TrendingUp className="h-3 w-3 text-faint transition-colors group-hover:text-brass" />
+            )}
+          </p>
+        </Link>
         <StatCard
           label="biggest line item"
           value={biggest[0] ? `−${money(biggest[0].monthly_cost_base, base)}` : "—"}

@@ -12,6 +12,8 @@ from ..schemas import (
     CalendarDay,
     CalendarOut,
     CategorySpend,
+    PriceCreepItem,
+    PriceCreepOut,
     SummaryOut,
     TimelinePoint,
     UpcomingItem,
@@ -202,3 +204,70 @@ def calendar(
         CalendarDay(date=d, items=day_items) for d, day_items in sorted(by_day.items())
     ]
     return CalendarOut(year=year, month=month, days=days)
+
+
+@router.get("/price-creep", response_model=PriceCreepOut)
+def price_creep(db: Session = Depends(get_db)) -> PriceCreepOut:
+    """Per-subscription price-creep impact and the total annual cost of price hikes.
+
+    Only subscriptions with at least one recorded price change contribute to the
+    totals. Each item reports the difference between the current annual cost and
+    what the annual cost would have been at the very first recorded price, both
+    normalized into the instance's base currency.
+    """
+    settings = get_settings_row(db)
+    base, rates = settings.base_currency, settings.exchange_rates
+
+    items: list[PriceCreepItem] = []
+    for sub in db.scalars(select(Subscription)).unique().all():
+        if not sub.price_changes:
+            continue
+        first = sub.price_changes[0]
+        first_price = float(first.old_price)
+        current_price = float(sub.price)
+        first_monthly = billing.monthly_cost(
+            first_price, sub.billing_interval, sub.billing_every
+        )
+        current_monthly = billing.monthly_cost(
+            current_price, sub.billing_interval, sub.billing_every
+        )
+        first_annual = first_monthly * 12
+        current_annual = current_monthly * 12
+        first_base = convert(first_annual, sub.currency, base, rates)
+        current_base = convert(current_annual, sub.currency, base, rates)
+        impact = round(current_base - first_base, 2)
+        if impact <= 0:
+            # Decreases count as a win, not a creep; report them separately later.
+            continue
+        percent = (
+            round((current_price - first_price) / first_price * 100, 1)
+            if first_price > 0
+            else 0.0
+        )
+        items.append(
+            PriceCreepItem(
+                subscription_id=sub.id,
+                name=sub.name,
+                category=sub.category,
+                currency=sub.currency,
+                first_price=first_price,
+                current_price=current_price,
+                first_annual_cost=round(first_base, 2),
+                current_annual_cost=round(current_base, 2),
+                annual_impact=impact,
+                percent_change=percent,
+                change_count=len(sub.price_changes),
+                last_changed_at=sub.price_changes[-1].changed_at,
+                base_currency=base,
+            )
+        )
+
+    items.sort(key=lambda i: i.annual_impact, reverse=True)
+    total_impact = round(sum(i.annual_impact for i in items), 2)
+    return PriceCreepOut(
+        base_currency=base,
+        total_annual_impact=total_impact,
+        hiked_count=len(items),
+        biggest_hike=items[0] if items else None,
+        items=items,
+    )

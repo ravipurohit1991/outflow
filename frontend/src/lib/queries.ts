@@ -10,6 +10,7 @@ import type {
   Category,
   CategorySpend,
   ImportResult,
+  PriceCreep,
   Settings,
   Subscription,
   SubscriptionFilters,
@@ -80,6 +81,13 @@ export function useSettings() {
   return useQuery({
     queryKey: ["settings"],
     queryFn: () => api<Settings>("/api/settings"),
+  });
+}
+
+export function usePriceCreep() {
+  return useQuery({
+    queryKey: ["price-creep"],
+    queryFn: () => api<PriceCreep>("/api/analytics/price-creep"),
   });
 }
 

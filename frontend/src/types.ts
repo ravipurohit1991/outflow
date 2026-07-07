@@ -97,6 +97,30 @@ export interface ImportResult {
   skipped: string[];
 }
 
+export interface PriceCreepItem {
+  subscription_id: number;
+  name: string;
+  category: Category | null;
+  currency: string;
+  first_price: number;
+  current_price: number;
+  first_annual_cost: number;
+  current_annual_cost: number;
+  annual_impact: number;
+  percent_change: number;
+  change_count: number;
+  last_changed_at: string | null;
+  base_currency: string;
+}
+
+export interface PriceCreep {
+  base_currency: string;
+  total_annual_impact: number;
+  hiked_count: number;
+  biggest_hike: PriceCreepItem | null;
+  items: PriceCreepItem[];
+}
+
 export interface SubscriptionFilters {
   status?: SubscriptionStatus;
   category_id?: number;
