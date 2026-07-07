@@ -55,6 +55,7 @@ Manage base currency, exchange rates, categories, demo data, CSV import/export, 
 - Dashboard with monthly total, yearly total, projected timeline, category breakdown, and upcoming renewals
 - Full subscription CRUD with billing interval, status, category, URL, payment method, notes, and price history
 - Renewal calendar with per-day totals and renewal detail
+- **Price creep report** that quantifies the annualized cost of every recorded price hike in the base currency
 - Multi-currency normalization with editable exchange rates
 - CSV import and export
 - Demo dataset for first-run exploration
