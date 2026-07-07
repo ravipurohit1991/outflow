@@ -197,6 +197,32 @@ class CategorySpend(BaseModel):
     count: int
 
 
+class PriceCreepItem(BaseModel):
+    """One subscription's price-creep impact."""
+
+    subscription_id: int
+    name: str
+    category: Optional[CategoryOut] = None
+    currency: str
+    first_price: float
+    current_price: float
+    first_annual_cost: float
+    current_annual_cost: float
+    annual_impact: float
+    percent_change: float
+    change_count: int
+    last_changed_at: Optional[date] = None
+    base_currency: str
+
+
+class PriceCreepOut(BaseModel):
+    base_currency: str
+    total_annual_impact: float
+    hiked_count: int
+    biggest_hike: Optional[PriceCreepItem] = None
+    items: list[PriceCreepItem]
+
+
 class TimelinePoint(BaseModel):
     month: str  # "2026-07"
     total: float
