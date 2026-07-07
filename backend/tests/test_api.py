@@ -1,6 +1,8 @@
 import io
 from datetime import date, timedelta
 
+import pytest
+
 
 def make_sub(client, **overrides):
     payload = {
@@ -237,3 +239,115 @@ def test_auth_flow(client, monkeypatch):
         "/api/subscriptions", headers={"Authorization": f"Bearer {token}"}
     )
     assert authed.status_code == 200
+
+
+def test_price_creep_empty_library(client):
+    response = client.get("/api/analytics/price-creep").json()
+    assert response["total_annual_impact"] == 0
+    assert response["hiked_count"] == 0
+    assert response["biggest_hike"] is None
+    assert response["items"] == []
+
+
+def test_price_creep_summarizes_hikes(client):
+    # A subscription that doubled in price (9.99 -> 19.99, monthly): +$120/yr.
+    sub = make_sub(client, name="Hike Hero", price=9.99)
+    update = {**sub}
+    update = {
+        k: update[k]
+        for k in (
+            "name",
+            "url",
+            "price",
+            "currency",
+            "billing_every",
+            "billing_interval",
+            "start_date",
+            "status",
+            "payment_method",
+            "notes",
+            "category_id",
+        )
+    }
+    update["price"] = 19.99
+    client.put(f"/api/subscriptions/{sub['id']}", json=update)
+
+    # A subscription with no recorded price change: should not appear.
+    make_sub(client, name="Stable Stan", price=5.0)
+
+    # A subscription whose price went down: counted as a win, not a creep.
+    cheap = make_sub(client, name="Discount Dale", price=10.0)
+    cheap_update = {
+        k: {**cheap}[k]
+        for k in (
+            "name",
+            "url",
+            "price",
+            "currency",
+            "billing_every",
+            "billing_interval",
+            "start_date",
+            "status",
+            "payment_method",
+            "notes",
+            "category_id",
+        )
+    }
+    cheap_update["price"] = 5.0
+    client.put(f"/api/subscriptions/{cheap['id']}", json=cheap_update)
+
+    response = client.get("/api/analytics/price-creep").json()
+    assert response["hiked_count"] == 1
+    assert response["total_annual_impact"] == pytest.approx(120.0, abs=0.01)
+    assert response["biggest_hike"]["name"] == "Hike Hero"
+    assert response["biggest_hike"]["first_price"] == pytest.approx(9.99, abs=0.01)
+    assert response["biggest_hike"]["current_price"] == pytest.approx(19.99, abs=0.01)
+    assert response["biggest_hike"]["change_count"] == 1
+    assert response["biggest_hike"]["percent_change"] == pytest.approx(100.0, abs=0.1)
+    assert response["biggest_hike"]["annual_impact"] == pytest.approx(120.0, abs=0.01)
+    assert response["biggest_hike"]["first_annual_cost"] == pytest.approx(
+        9.99 * 12, abs=0.01
+    )
+    assert response["biggest_hike"]["current_annual_cost"] == pytest.approx(
+        19.99 * 12, abs=0.01
+    )
+
+
+def test_price_creep_converts_to_base_currency(client):
+    # Hike a EUR subscription; the impact should be reported in the configured base.
+    client.put(
+        "/api/settings",
+        json={"base_currency": "EUR", "exchange_rates": {"USD": 1.0, "EUR": 0.5}},
+    )
+    sub = make_sub(client, name="EUR Service", price=10.0, currency="EUR")
+    update = {
+        k: {**sub}[k]
+        for k in (
+            "name",
+            "url",
+            "price",
+            "currency",
+            "billing_every",
+            "billing_interval",
+            "start_date",
+            "status",
+            "payment_method",
+            "notes",
+            "category_id",
+        )
+    }
+    update["price"] = 20.0
+    client.put(f"/api/subscriptions/{sub['id']}", json=update)
+
+    response = client.get("/api/analytics/price-creep").json()
+    assert response["base_currency"] == "EUR"
+    # Annual impact: 240 EUR - 120 EUR = 120 EUR.
+    assert response["biggest_hike"]["annual_impact"] == pytest.approx(120.0, abs=0.01)
+    assert response["biggest_hike"]["current_annual_cost"] == pytest.approx(
+        240.0, abs=0.01
+    )
+    # restore for other tests
+    client.put(
+        "/api/settings",
+        json={"base_currency": "USD", "exchange_rates": {"USD": 1.0, "EUR": 0.92}},
+    )
