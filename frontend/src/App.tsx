@@ -8,6 +8,7 @@ import Dashboard from "./pages/Dashboard";
 import Subscriptions from "./pages/Subscriptions";
 import CalendarPage from "./pages/CalendarPage";
 import PriceCreepPage from "./pages/PriceCreepPage";
+import TrendsPage from "./pages/TrendsPage";
 import SettingsPage from "./pages/SettingsPage";
 import Login from "./pages/Login";
 
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="/subscriptions" element={<Subscriptions />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/creep" element={<PriceCreepPage />} />
+        <Route path="/trends" element={<TrendsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

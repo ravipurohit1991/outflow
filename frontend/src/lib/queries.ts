@@ -12,6 +12,7 @@ import type {
   ImportResult,
   PriceCreep,
   Settings,
+  SpendHistory,
   Subscription,
   SubscriptionFilters,
   SubscriptionInput,
@@ -88,6 +89,19 @@ export function usePriceCreep() {
   return useQuery({
     queryKey: ["price-creep"],
     queryFn: () => api<PriceCreep>("/api/analytics/price-creep"),
+  });
+}
+
+export function useSpendHistory(months = 12, categoryId?: number) {
+  const params = new URLSearchParams();
+  params.set("months", String(months));
+  if (categoryId != null) params.set("category_id", String(categoryId));
+  return useQuery({
+    queryKey: ["spend-history", months, categoryId ?? null],
+    queryFn: () =>
+      api<SpendHistory>(
+        `/api/analytics/spend-history?${params.toString()}`,
+      ),
   });
 }
 

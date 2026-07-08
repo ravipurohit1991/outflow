@@ -1,10 +1,11 @@
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Plus, TrendingUp } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Plus, TrendingUp } from "lucide-react";
 
 import {
   useByCategory,
   useCalendar,
   usePriceCreep,
+  useSpendHistory,
   useSubscriptions,
   useSummary,
   useTimeline,
@@ -38,6 +39,7 @@ export default function Dashboard() {
   const { data: calendar } = useCalendar(now.getFullYear(), now.getMonth() + 1);
   const { data: subs } = useSubscriptions({});
   const { data: creep } = usePriceCreep();
+  const { data: spendHistory } = useSpendHistory(12);
 
   if (!summary) {
     return <p className="font-mono text-sm text-faint">Opening the ledger…</p>;
@@ -160,7 +162,7 @@ export default function Dashboard() {
       </section>
 
       <section
-        className="rise grid grid-cols-1 gap-4 lg:grid-cols-2"
+        className="rise grid grid-cols-1 gap-4 lg:grid-cols-3"
         style={{ animationDelay: "240ms" }}
       >
         <div className="rounded-lg border border-line bg-panel p-5">
@@ -221,6 +223,30 @@ export default function Dashboard() {
             ))}
           </ul>
         </div>
+
+        <Link
+          to="/trends"
+          className="group flex flex-col rounded-lg border border-line bg-panel p-5 transition-colors hover:border-faint"
+        >
+          <CardHeader
+            title="spend history"
+            action={
+              <span className="flex items-center gap-1 text-xs text-mute transition-colors group-hover:text-brass">
+                open trends
+                <ArrowUpRight className="h-3 w-3" />
+              </span>
+            }
+          />
+          <p className="font-display text-[26px] leading-tight text-ink">
+            −{money(spendHistory?.average_recent ?? 0, base)}
+            <span className="ml-1 text-sm text-faint">/mo recent</span>
+          </p>
+          <p className="mt-1 text-xs text-mute">
+            {spendHistory && spendHistory.points.some((p) => p.total > 0)
+              ? `Average over the last 3 months of completed history, in ${base}.`
+              : "Track your average monthly spend over time, normalized into your base currency."}
+          </p>
+        </Link>
       </section>
     </div>
   );

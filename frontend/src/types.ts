@@ -121,6 +121,22 @@ export interface PriceCreep {
   items: PriceCreepItem[];
 }
 
+export interface SpendHistoryPoint {
+  month: string;
+  total: number;
+  subscription_count: number;
+}
+
+export interface SpendHistory {
+  base_currency: string;
+  start_month: string;
+  end_month: string;
+  average_monthly: number;
+  average_recent: number;
+  change_pct: number;
+  points: SpendHistoryPoint[];
+}
+
 export interface SubscriptionFilters {
   status?: SubscriptionStatus;
   category_id?: number;

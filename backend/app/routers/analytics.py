@@ -1,5 +1,6 @@
 from collections import defaultdict
 from datetime import date, timedelta
+from typing import Iterable
 
 from dateutil.relativedelta import relativedelta
 from fastapi import APIRouter, Depends, Query
@@ -7,13 +8,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Subscription, SubscriptionStatus
+from ..models import PriceChange, Subscription, SubscriptionStatus
 from ..schemas import (
     CalendarDay,
     CalendarOut,
     CategorySpend,
     PriceCreepItem,
     PriceCreepOut,
+    SpendHistoryOut,
+    SpendHistoryPoint,
     SummaryOut,
     TimelinePoint,
     UpcomingItem,
@@ -181,6 +184,144 @@ def timeline(
         points.append(TimelinePoint(month=key, total=round(totals.get(key, 0.0), 2)))
         cursor += relativedelta(months=1)
     return points
+
+
+def _active_price_during(
+    price_changes: Iterable[PriceChange], current_price: float, year: int, month: int
+) -> float:
+    """Return the subscription's price that was in effect during (year, month).
+
+    ``price_changes`` is expected to be ordered by ``changed_at`` ascending.
+    A ``PriceChange`` row records a move from ``old_price`` to ``new_price`` on
+    ``changed_at``. The price during a month is the ``new_price`` of the most
+    recent change at or before that month, or ``price_changes[0].old_price`` if
+    no change has happened yet this month. When there is no history at all, we
+    return the current price.
+    """
+    changes = list(price_changes)
+    if not changes:
+        return float(current_price)
+    cutoff = date(year, month, 1)
+    if changes[0].changed_at.replace(day=1) > cutoff:
+        return float(changes[0].old_price)
+    active = float(changes[0].old_price)
+    for change in changes:
+        if change.changed_at.replace(day=1) <= cutoff:
+            active = float(change.new_price)
+        else:
+            break
+    return active
+
+
+def _month_keys(start: date, end: date) -> list[tuple[int, int]]:
+    """Inclusive list of (year, month) tuples between start and end months."""
+    if end < start:
+        return []
+    cursor = start.replace(day=1)
+    last = end.replace(day=1)
+    keys: list[tuple[int, int]] = []
+    while cursor <= last:
+        keys.append((cursor.year, cursor.month))
+        cursor += relativedelta(months=1)
+    return keys
+
+
+@router.get("/spend-history", response_model=SpendHistoryOut)
+def spend_history(
+    months: int = Query(
+        default=12,
+        ge=1,
+        le=60,
+        description="Number of past months to include, ending the month before today.",
+    ),
+    category_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+) -> SpendHistoryOut:
+    """Per-month historical spend in the base currency.
+
+    Each month uses the price that was active at the start of that month
+    (resolved from the subscription's price history). The most recent month
+    returned is the month before the current one — the current month is still
+    in progress and is shown separately by the timeline endpoint.
+    """
+    settings = get_settings_row(db)
+    base, rates = settings.base_currency, settings.exchange_rates
+
+    query = select(Subscription)
+    if category_id is not None:
+        query = query.where(Subscription.category_id == category_id)
+    subs = list(db.scalars(query).unique().all())
+
+    today = date.today()
+    this_month_start = today.replace(day=1)
+    # The most recent completed month is the day before this one started.
+    end = this_month_start - timedelta(days=1)
+    start = (end - relativedelta(months=months - 1)).replace(day=1)
+
+    keys = _month_keys(start, end)
+    totals: dict[tuple[int, int], float] = defaultdict(float)
+    counts: dict[tuple[int, int], set[int]] = defaultdict(set)
+    for sub in subs:
+        for (year, month) in keys:
+            price = _active_price_during(
+                sub.price_changes, sub.price, year, month
+            )
+            if price <= 0:
+                continue
+            # Only count months at or after the subscription's start date.
+            if date(year, month, 1) < sub.start_date.replace(day=1):
+                continue
+            monthly = convert(
+                billing.monthly_cost(price, sub.billing_interval, sub.billing_every),
+                sub.currency,
+                base,
+                rates,
+            )
+            totals[(year, month)] += monthly
+            counts[(year, month)].add(sub.id)
+
+    points: list[SpendHistoryPoint] = []
+    for (year, month) in keys:
+        total = round(totals.get((year, month), 0.0), 2)
+        points.append(
+            SpendHistoryPoint(
+                month=f"{year:04d}-{month:02d}",
+                total=total,
+                subscription_count=len(counts.get((year, month), set())),
+            )
+        )
+
+    values = [p.total for p in points]
+    if values:
+        average_monthly = round(sum(values) / len(values), 2)
+        recent_window = values[-3:] if len(values) >= 3 else values
+        average_recent = round(sum(recent_window) / len(recent_window), 2)
+        first_nonzero = next((v for v in values if v > 0), 0.0)
+        if first_nonzero > 0:
+            change_pct = round((average_recent - first_nonzero) / first_nonzero * 100, 1)
+        else:
+            change_pct = 0.0
+    else:
+        average_monthly = 0.0
+        average_recent = 0.0
+        change_pct = 0.0
+
+    if points:
+        start_month = points[0].month
+        end_month = points[-1].month
+    else:
+        start_month = start.strftime("%Y-%m")
+        end_month = end.strftime("%Y-%m")
+
+    return SpendHistoryOut(
+        base_currency=base,
+        start_month=start_month,
+        end_month=end_month,
+        average_monthly=average_monthly,
+        average_recent=average_recent,
+        change_pct=change_pct,
+        points=points,
+    )
 
 
 @router.get("/calendar", response_model=CalendarOut)

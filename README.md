@@ -53,6 +53,7 @@ Manage base currency, exchange rates, categories, demo data, CSV import/export, 
 ## Features
 
 - Dashboard with monthly total, yearly total, projected timeline, category breakdown, and upcoming renewals
+- **Spend trends** showing historical monthly spend in the base currency, with the price in effect each month, a recent 3-month average, and a percent change vs. the first non-zero month
 - Full subscription CRUD with billing interval, status, category, URL, payment method, notes, and price history
 - Renewal calendar with per-day totals and renewal detail
 - **Price creep report** that quantifies the annualized cost of every recorded price hike in the base currency
