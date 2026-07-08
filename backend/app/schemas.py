@@ -228,6 +228,24 @@ class TimelinePoint(BaseModel):
     total: float
 
 
+class SpendHistoryPoint(BaseModel):
+    """One calendar month of historical (or near-current) spending."""
+
+    month: str  # "2025-09"
+    total: float  # normalized to base currency
+    subscription_count: int
+
+
+class SpendHistoryOut(BaseModel):
+    base_currency: str
+    start_month: str  # "2024-01"
+    end_month: str  # "2026-06" (inclusive)
+    average_monthly: float
+    average_recent: float  # average over the most recent 3 months with data
+    change_pct: float  # (recent - earliest) / earliest * 100, 0 when undefined
+    points: list[SpendHistoryPoint]
+
+
 class CalendarDay(BaseModel):
     date: date
     items: list[UpcomingItem]
